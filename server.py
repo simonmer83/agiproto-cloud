@@ -91,11 +91,3 @@ async def ask(req: AskReq, authorization: str | None = Header(default=None)):
             "openai": str(oai) if isinstance(oai, Exception) else oai,
             "claude": str(cld) if isinstance(cld, Exception) else cld,
         }
-if resp.is_error:
-    print(f"GEMINI_ERR {resp.status_code}: {resp.text}", flush=True)
-resp.raise_for_status()@app.get("/health")
-def health():
-    return {"ok": True}
-if resp.is_error:
-    print(f"GEMINI_ERR {resp.status_code}: {resp.text}", flush=True)
-resp.raise_for_status()
