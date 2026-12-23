@@ -15,10 +15,11 @@ async def ask_gemini(client: httpx.AsyncClient, message: str) -> str:
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         return "Error: GEMINI_API_KEY not configured"
-    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    headers = {"x-goog-api-key": api_key}
     payload = {"contents": [{"parts": [{"text": message}]}]}
-    resp = await client.post(url, params={"key": api_key}, json=payload, timeout=30.0)
+    resp = await client.post(url, headers=headers, json=payload, timeout=30.0)
     resp.raise_for_status()
     data = resp.json()
     return data["candidates"][0]["content"]["parts"][0]["text"]
