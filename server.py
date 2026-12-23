@@ -90,5 +90,92 @@ async def ask(req: AskReq, authorization: str | None = Header(default=None)):
         return {
             "gemini": str(gem) if isinstance(gem, Exception) else gem,
             "openai": str(oai) if isinstance(oai, Exception) else oai,
-            "claude": str(cld) if isinstance(cld, Exception) else cld,
-        }
+            "claude": str(cld) if isinstanfrom collections import OrderedDict
+import ast
+import operator
+import re
+import time
+
+CACHE_TTL_SECONDS = 300
+CACHE_MAX_SIZE = 256
+_response_cache: OrderedDict[str, tuple[float, str]] = OrderedDict()_SAFE_OPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.FloorDiv: operator.floordiv,
+    ast.Mod: operator.mod,
+    ast.Pow: operator.pow,
+    ast.USub: operator.neg,
+}
+
+FAQ_ANSWERS = {
+    "ping": "pong",
+    "health": "OK",
+    "endpoint": "https://agiproto-cloud.onrender.com/ask",
+}
+
+def _eval_math(expr: str) -> str | None:
+    cleaned = expr.strip()
+    if not re.fullmatch(r"[0-9+\-*/().\s]+", cleaned):
+        return None
+    try:
+        node = ast.parse(cleaned, mode="eval").body
+    except SyntaxError:
+        return None
+
+    def _walk(n):
+        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)):
+            return n.value
+        if isinstance(n, ast.BinOp) and type(n.op) in _SAFE_OPS:
+            left = _walk(n.left)
+            right = _walk(n.right)
+            if isinstance(n.op, ast.Pow) and abs(right) > 100:
+                raise ValueError("Exponent too large")
+            return _SAFE_OPS[type(n.op)](left, right)
+        if isinstance(n, ast.UnaryOp) and type(n.op) in _SAFE_OPS:
+            return _SAFE_OPS[type(n.op)](_walk(n.operand))
+        raise ValueError("Unsupported expression")
+
+    try:
+        result = _walk(node)
+        return str(result)
+    except Exception:
+        return None
+
+def fast_answer(message: str) -> str | None:
+    norm = " ".join(message.lower().strip().split())
+    if norm in FAQ_ANSWERS:
+        return FAQ_ANSWERS[norm]
+    if norm.startswith("calc "):
+        return _eval_math(norm[5:])
+    return _eval_math(norm)ce(cld, Exception) else cld,
+        }def _cache_get(key: str) -> str | None:
+    item = _response_cache.get(key)
+    if not item:
+        return None
+    expires_at, value = item
+    if time.monotonic() > expires_at:
+        _response_cache.pop(key, None)
+        return None
+    _response_cache.move_to_end(key)
+    return value
+
+def _cache_set(key: str, value: str) -> None:
+    _response_cache[key] = (time.monotonic() + CACHE_TTL_SECONDS, value)
+    _response_cache.move_to_end(key)
+    while len(_response_cache) > CACHE_MAX_SIZE:
+        _response_cache.popitem(last=False)
+instant = fast_answer(req.message)
+if instant is not None:
+    return {"gemini": instant, "source": "local"}
+
+cache_key = f"{req.provider}:{' '.join(req.message.lower().split())}"
+cached = _cache_get(cache_key)
+if cached is not None:
+    return {"gemini": cached, "source": "cache"}
+
+reply = await ask_gemini(client, req.message)
+if not reply.startswith("Error:"):
+    _cache_set(cache_key, reply)
+return {"gemini": reply, "source": "gemini"}
