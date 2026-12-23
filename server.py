@@ -90,7 +90,7 @@ async def ask(req: AskReq, authorization: str | None = Header(default=None)):
         return {
             "gemini": str(gem) if isinstance(gem, Exception) else gem,
             "openai": str(oai) if isinstance(oai, Exception) else oai,
-            "claude": str(cld) if isinstanfrom collections import OrderedDict
+            "claude": str(cld) if isinstance(cld, Exception) else cld,
 import ast
 import operator
 import re
