@@ -96,3 +96,6 @@ if resp.is_error:
 resp.raise_for_status()@app.get("/health")
 def health():
     return {"ok": True}
+if resp.is_error:
+    print(f"GEMINI_ERR {resp.status_code}: {resp.text}", flush=True)
+resp.raise_for_status()
