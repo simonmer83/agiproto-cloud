@@ -1,84 +1,84 @@
-﻿import asyncio
-import os
-from typing import Literal
+﻿import os
+import asyncio
 import httpx
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
-APP_TOKEN = os.environ["AGIPROTO_TOKEN"]
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
-OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
-OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
-ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
-ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-3-5-sonnet-latest")
-
+APP_TOKEN = os.getenv("AGIPROTO_TOKEN", "")
 app = FastAPI()
 
 class AskReq(BaseModel):
     message: str
-    provider: Literal["gemini", "openai", "claude", "all"] = "all"
-
-def check_auth(authorization: str | None):
-    if authorization != f"Bearer {APP_TOKEN}":
-        raise HTTPException(status_code=401, detail="Unauthorized")
+    provider: str = "all"
 
 async def ask_gemini(client: httpx.AsyncClient, message: str) -> str:
-    if not GEMINI_API_KEY:
-        return "[skipped: GEMINI_API_KEY not set]"
-    r = await client.post(
-        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-        headers={"Authorization": f"Bearer {GEMINI_API_KEY}", "Content-Type": "application/json"},
-        json={"model": GEMINI_MODEL, "messages": [{"role": "user", "content": message}]},
-    )
-    r.raise_for_status()
-    return r.json()["choices"][0]["message"]["content"]
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        return "Error: GEMINI_API_KEY not configured"
+    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    payload = {"contents": [{"parts": [{"text": message}]}]}
+    resp = await client.post(url, params={"key": api_key}, json=payload, timeout=30.0)
+    resp.raise_for_status()
+    data = resp.json()
+    return data["candidates"][0]["content"]["parts"][0]["text"]
 
 async def ask_openai(client: httpx.AsyncClient, message: str) -> str:
-    if not OPENAI_API_KEY:
-        return "[skipped: OPENAI_API_KEY not set]"
-    r = await client.post(
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        return "Error: OPENAI_API_KEY not configured"
+    model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    resp = await client.post(
         "https://api.openai.com/v1/chat/completions",
-        headers={"Authorization": f"Bearer {OPENAI_API_KEY}", "Content-Type": "application/json"},
-        json={"model": OPENAI_MODEL, "messages": [{"role": "user", "content": message}]},
+        headers={"Authorization": f"Bearer {api_key}"},
+        json={"model": model, "messages": [{"role": "user", "content": message}]},
+        timeout=30.0,
     )
-    r.raise_for_status()
-    return r.json()["choices"][0]["message"]["content"]
+    resp.raise_for_status()
+    return resp.json()["choices"][0]["message"]["content"]
 
 async def ask_claude(client: httpx.AsyncClient, message: str) -> str:
-    if not ANTHROPIC_API_KEY:
-        return "[skipped: ANTHROPIC_API_KEY not set]"
-    r = await client.post(
+    api_key = os.getenv("ANTHROPIC_API_KEY")
+    if not api_key:
+        return "Error: ANTHROPIC_API_KEY not configured"
+    model = os.getenv("ANTHROPIC_MODEL", "claude-3-5-haiku-latest")
+    resp = await client.post(
         "https://api.anthropic.com/v1/messages",
         headers={
-            "x-api-key": ANTHROPIC_API_KEY,
+            "x-api-key": api_key,
             "anthropic-version": "2023-06-01",
-            "Content-Type": "application/json",
         },
         json={
-            "model": ANTHROPIC_MODEL,
-            "max_tokens": 1024,
+            "model": model,
+            "max_tokens": 512,
             "messages": [{"role": "user", "content": message}],
         },
+        timeout=30.0,
     )
-    r.raise_for_status()
-    blocks = r.json().get("content", [])
-    return "\n".join(b.get("text", "") for b in blocks if b.get("type") == "text")
-
-@app.get("/health")
-def health():
-    return {"ok": True}
+    resp.raise_for_status()
+    return resp.json()["content"][0]["text"]
 
 @app.post("/ask")
 async def ask(req: AskReq, authorization: str | None = Header(default=None)):
-    check_auth(authorization)
-    async with httpx.AsyncClient(timeout=120) as client:
+    if APP_TOKEN and authorization != f"Bearer {APP_TOKEN}":
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+    async with httpx.AsyncClient() as client:
         if req.provider == "gemini":
-            return {"gemini": await ask_gemini(client, req.message)}
+            try:
+                return {"gemini": await ask_gemini(client, req.message)}
+            except Exception as exc:
+                return {"gemini": f"Error: {exc}"}
         if req.provider == "openai":
-            return {"openai": await ask_openai(client, req.message)}
+            try:
+                return {"openai": await ask_openai(client, req.message)}
+            except Exception as exc:
+                return {"openai": f"Error: {exc}"}
         if req.provider == "claude":
-            return {"claude": await ask_claude(client, req.message)}
+            try:
+                return {"claude": await ask_claude(client, req.message)}
+            except Exception as exc:
+                return {"claude": f"Error: {exc}"}
 
         gem, oai, cld = await asyncio.gather(
             ask_gemini(client, req.message),
