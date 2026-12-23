@@ -166,16 +166,3 @@ def _cache_set(key: str, value: str) -> None:
     _response_cache.move_to_end(key)
     while len(_response_cache) > CACHE_MAX_SIZE:
         _response_cache.popitem(last=False)
-instant = fast_answer(req.message)
-if instant is not None:
-    return {"gemini": instant, "source": "local"}
-
-cache_key = f"{req.provider}:{' '.join(req.message.lower().split())}"
-cached = _cache_get(cache_key)
-if cached is not None:
-    return {"gemini": cached, "source": "cache"}
-
-reply = await ask_gemini(client, req.message)
-if not reply.startswith("Error:"):
-    _cache_set(cache_key, reply)
-return {"gemini": reply, "source": "gemini"}
