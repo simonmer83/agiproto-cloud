@@ -77,6 +77,7 @@ _SAFE_OPS = {
     ast.Mod: operator.mod,
     ast.Pow: operator.pow,
     ast.USub: operator.neg,
+}
 
 @app.post("/ask")
 async def ask(req: AskReq, authorization: str | None = Header(default=None)):
