@@ -59,6 +59,25 @@ async def ask_claude(client: httpx.AsyncClient, message: str) -> str:
     resp.raise_for_status()
     return resp.json()["content"][0]["text"]
 
+
+import ast
+import operator
+import re
+import time
+
+CACHE_TTL_SECONDS = 300
+CACHE_MAX_SIZE = 256
+_response_cache: OrderedDict[str, tuple[float, str]] = OrderedDict()
+_SAFE_OPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.FloorDiv: operator.floordiv,
+    ast.Mod: operator.mod,
+    ast.Pow: operator.pow,
+    ast.USub: operator.neg,
+
 @app.post("/ask")
 async def ask(req: AskReq, authorization: str | None = Header(default=None)):
     if APP_TOKEN and authorization != f"Bearer {APP_TOKEN}":
@@ -91,22 +110,6 @@ async def ask(req: AskReq, authorization: str | None = Header(default=None)):
             "gemini": str(gem) if isinstance(gem, Exception) else gem,
             "openai": str(oai) if isinstance(oai, Exception) else oai,
             "claude": str(cld) if isinstance(cld, Exception) else cld,
-import ast
-import operator
-import re
-import time
-
-CACHE_TTL_SECONDS = 300
-CACHE_MAX_SIZE = 256
-_response_cache: OrderedDict[str, tuple[float, str]] = OrderedDict()_SAFE_OPS = {
-    ast.Add: operator.add,
-    ast.Sub: operator.sub,
-    ast.Mult: operator.mul,
-    ast.Div: operator.truediv,
-    ast.FloorDiv: operator.floordiv,
-    ast.Mod: operator.mod,
-    ast.Pow: operator.pow,
-    ast.USub: operator.neg,
 }
 
 FAQ_ANSWERS = {
