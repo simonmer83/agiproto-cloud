@@ -84,6 +84,15 @@ async def ask(req: AskReq, authorization: str | None = Header(default=None)):
     if APP_TOKEN and authorization != f"Bearer {APP_TOKEN}":
         raise HTTPException(status_code=401, detail="Unauthorized")
 
+    instant = fast_answer(req.message)
+    if instant is not None:
+        return {"gemini": instant, "source": "local"}
+
+    cache_key = f"{req.provider}:{' '.join(req.message.lower().split())}"
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        return {"gemini": cached, "source": "cache"}
+
     async with httpx.AsyncClient() as client:
         if req.provider == "gemini":
             try:
