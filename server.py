@@ -1,4 +1,4 @@
-﻿import os
+import os
 import asyncio
 import httpx
 from fastapi import FastAPI, Header, HTTPException
