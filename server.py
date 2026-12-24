@@ -152,8 +152,8 @@ def fast_answer(message: str) -> str | None:
         return FAQ_ANSWERS[norm]
     if norm.startswith("calc "):
         return _eval_math(norm[5:])
-    return _eval_math(norm)ce(cld, Exception) else cld,
-        }def _cache_get(key: str) -> str | None:
+    return _eval_math(norm)
+def _cache_get(key: str) -> str | None:
     item = _response_cache.get(key)
     if not item:
         return None
